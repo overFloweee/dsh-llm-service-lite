@@ -87,6 +87,11 @@ describe('profile resolution', () => {
     expect(profile.displayName).toBe('Acme')
   })
 
+  it('defaults a Gemini route to the native generateContent endpoint', () => {
+    const profile = resolved({ interfaceType: 'google-generative-ai', baseURL: undefined })
+    expect(profile.baseURL).toBe('https://generativelanguage.googleapis.com/v1beta')
+  })
+
   it('keeps a disabled route addressable without registering it', () => {
     const profiles = resolveProfiles(configured({ enabled: false, models: [{ id: 'm' }] }))
     expect(serviceableRoutes(profiles)).toEqual([])
@@ -358,15 +363,6 @@ describe('profile validation', () => {
     expect(() => resolveProfiles({
       gateway: { interfaceType: 'openai-chat-completions', models: [{ id: 'm', capabilities: { modalities: ['audio'] } }] },
     } as never)).toThrow(/unknown modality/)
-  })
-
-  it('carries an image-output declaration, and refuses one the named protocol cannot serve', () => {
-    expect(resolved({ models: [{ id: 'm', capabilities: { imageOutput: true } }] }).models[0]?.imageOutput).toBe(true)
-    expect(resolved({ models: [{ id: 'm' }] }).models[0]?.imageOutput).toBe(false)
-    expect(refused({
-      interfaceType: 'anthropic-messages',
-      models: [{ id: 'm', capabilities: { imageOutput: true } }],
-    })).toMatch(/no assistant image part/)
   })
 
   it('materializes a model\'s declared request parameters, and leaves each one absent otherwise', () => {

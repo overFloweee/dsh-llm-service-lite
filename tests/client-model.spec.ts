@@ -30,8 +30,8 @@ import {
   parseExtraBody,
   routeIdProblem,
   presetProfile,
+  protocolLabelKey,
   spellExtraBody,
-  splitList,
   toggleListValue,
   validateConfig,
 } from '../src/client/model.ts'
@@ -39,10 +39,12 @@ import {
   EFFORT_LEVELS,
   INTERFACE_TYPES,
   MODALITIES,
+  RESERVED_ROUTES,
   THINKING_MODES,
   THINKING_STYLES,
   emptyConfig,
 } from '../src/client/types.ts'
+import { RESERVED_ROUTE_OWNERS } from '../src/profiles.ts'
 import type {
   ClientConfig,
   ClientProvider,
@@ -151,6 +153,16 @@ describe('validateConfig', () => {
       .toEqual(['promptCachingProtocol', 'includeUsageProtocol'])
     expect(problemKeys({ interfaceType: 'anthropic-messages', promptCaching: true })).toEqual([])
     expect(problemKeys({ interfaceType: CHAT, includeUsage: true })).toEqual([])
+    // Gemini's wire carries neither switch: implicit caching reports itself, and
+    // usage is always in the response.
+    expect(problemKeys({ interfaceType: 'google-generative-ai', promptCaching: true, includeUsage: true }))
+      .toEqual(['promptCachingProtocol', 'includeUsageProtocol'])
+    expect(problemKeys({ interfaceType: 'google-generative-ai' })).toEqual([])
+  })
+
+  it('accepts the Gemini protocol the page offers', () => {
+    expect(protocolLabelKey('google-generative-ai')).toBe('protocolGemini')
+    expect(protocolLabelKey('anthropic-messages')).toBe('protocolAnthropic')
   })
 
   it('refuses invalid route-level numbers', () => {
@@ -235,17 +247,6 @@ describe('validateConfig', () => {
     expect(problem).toEqual({
       path: 'providers.alpha.models.0.capabilities.thinkingStyle',
       key: 'thinkingStyleUnknown',
-    })
-  })
-
-  it('refuses image output on the protocol with no assistant image part', () => {
-    const problem = onlyProblem({
-      interfaceType: 'anthropic-messages',
-      models: [{ id: 'claude', capabilities: { imageOutput: true } }],
-    })
-    expect(problem).toEqual({
-      path: 'providers.alpha.models.0.capabilities.imageOutput',
-      key: 'imageOutputProtocol',
     })
   })
 
@@ -416,12 +417,6 @@ describe('draft helpers', () => {
     expect(deriveKeyRef('local_vllm')).toBe('LOCAL_VLLM_API_KEY')
   })
 
-  it('splits a comma-separated list into trimmed non-empty entries', () => {
-    expect(splitList('low, high ,,medium, ')).toEqual(['low', 'high', 'medium'])
-    expect(splitList('')).toEqual([])
-    expect(splitList('   ')).toEqual([])
-  })
-
   it('toggles a vocabulary value in canonical order', () => {
     expect(toggleListValue<EffortLevel>(undefined, 'high', EFFORT_LEVELS)).toEqual(['high'])
     expect(toggleListValue<EffortLevel>(['high'], 'low', EFFORT_LEVELS)).toEqual(['low', 'high'])
@@ -482,6 +477,13 @@ describe('browser mirror parity', () => {
     expect(THINKING_MODES).toEqual(HOST_THINKING_MODES)
     expect(THINKING_STYLES).toEqual(HOST_THINKING_STYLES)
     expect(MODALITIES).toEqual(HOST_MODALITIES)
+  })
+
+  it('keeps the route names the Host reserves identical to its owners', () => {
+    // The page refuses a reserved name itself; a name the Host reserves and the
+    // page does not would only be refused after the save, with no explanation
+    // beside the field.
+    expect(RESERVED_ROUTES).toEqual(RESERVED_ROUTE_OWNERS)
   })
 
   it('keeps every route default identical to the Host schema', () => {

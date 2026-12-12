@@ -1,7 +1,7 @@
 {
   "name": "@snnh/dsh-llm-service-lite",
-  "version": "0.2.1",
-  "description": "Community plugin for DeepSeek Harness: a lighter LLM service with self-contained provider profiles, a declared model catalog, and the chat-completions, Anthropic Messages, and OpenAI Responses wires on the harness LLM seam.",
+  "version": "0.4.2",
+  "description": "Community plugin for DeepSeek Harness: a lighter LLM service with self-contained provider profiles and a declared model catalog, serving the chat-completions, Anthropic Messages, OpenAI Responses, and Gemini generateContent wires through @snnh/llm-api on the harness LLM seam.",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -10,7 +10,9 @@
     "llm",
     "openai-compatible",
     "anthropic",
-    "openai-responses"
+    "openai-responses",
+    "gemini",
+    "llm-api"
   ],
   "type": "module",
   "sideEffects": false,
@@ -67,26 +69,28 @@
     "access": "public"
   },
   "engines": {
-    "node": "^22.19.0 || >=24.0.0"
+    "node": ">=24.0.0"
   },
   "scripts": {
-    "build": "pnpm run typecheck && tsdown && node build/client-bundle.mjs",
+    "build": "pnpm run clean && pnpm run typecheck && tsdown && node build/client-bundle.mjs",
     "typecheck": "tsc -b tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "clean": "rm -rf lib tsconfig.tsbuildinfo",
+    "generate:defaults": "node build/generate-family-defaults.mjs",
     "prepare": "pnpm run build",
     "typecheck:tests": "tsc -p tsconfig.test.json",
     "check": "pnpm run typecheck && pnpm run typecheck:tests && pnpm test"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.0.5-alpha.1",
-    "@deepseek-ai/cordis-plugin-loader": "^1.0.6-alpha.1",
-    "@deepseek-ai/dsh-attachment": "^0.2.1-alpha.2",
-    "@deepseek-ai/dsh-credentials": "^0.2.1-alpha.2",
-    "@deepseek-ai/dsh-launch-environment": "^0.2.1-alpha.2",
-    "@deepseek-ai/dsh-llm": "^0.2.1-alpha.2",
-    "@deepseek-ai/dsh-timeout": "^0.2.1-alpha.2"
+    "@deepseek-ai/cordis": "~4.2.0",
+    "@deepseek-ai/cordis-plugin-loader": "~1.2.0",
+    "@deepseek-ai/dsh-attachment": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-credentials": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-error": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-launch-environment": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-timeout": "0.3.0-rc.1"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis-plugin-loader": {
@@ -94,30 +98,32 @@
     }
   },
   "dependencies": {
-    "@deepseek-ai/cosmokit": "1.8.6",
-    "@deepseek-ai/dsh-util-values": "^0.2.1-rc.2",
-    "@deepseek-ai/schemastery": "^3.18.5",
-    "eventsource-parser": "^3.1.0"
+    "@deepseek-ai/dsh-util-values": "0.3.0-rc.1",
+    "@deepseek-ai/schemastery": "~3.20.0",
+    "@snnh/llm-api": "^0.4.0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.0.5",
-    "@deepseek-ai/cordis-plugin-loader": "1.0.6",
-    "@deepseek-ai/dsh-api-remotes": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-attachment": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-locale": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-store": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-primitives": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-renderer": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-settings": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-settings-models": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-client-ui-slots": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-credentials": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-launch-environment": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-llm": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-settings": "0.2.1-rc.2",
-    "@deepseek-ai/dsh-timeout": "0.2.1-rc.2",
-    "@types/node": "^22.20.1",
+    "@deepseek-ai/cordis": "4.2.0",
+    "@deepseek-ai/cordis-plugin-loader": "1.2.0",
+    "@deepseek-ai/dsh-api-remotes": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-attachment": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-brand": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-store": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-settings": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-settings-models": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-credentials": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-error": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-launch-environment": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-settings": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-timeout": "0.3.0-rc.1",
+    "@snnh/llm-api": "^0.4.0",
+    "@types/node": "^24.0.0",
     "@types/react": "18.3.31",
     "@types/react-dom": "18.3.7",
     "clsx": "2.1.1",
@@ -126,6 +132,7 @@
     "rolldown": "^1.2.13",
     "tsdown": "^0.22.2",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "yaml": "^2.9.1"
   }
 }

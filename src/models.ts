@@ -71,15 +71,6 @@ export function reasoningLevelOf(
 }
 
 /**
- * Whether a model's route can replay prior reasoning for the next request.
- * @param model - resolved route.
- * @returns true when the route carries reasoning content and sends it back.
- */
-export function replaysReasoning(model: ResolvedOwcModel): boolean {
-  return model.replayReasoning && model.reasoningContent
-}
-
-/**
  * The reasoning level one request should act on: the caller's own when it
  * named one, else the level the model's family applies by default.
  * @param model - resolved route.
@@ -91,13 +82,19 @@ export function reasoningLevelFor(model: ResolvedOwcModel, requested: string | u
 }
 
 /**
- * The advisory catalog entry for one model.
- * @param profile - resolved route.
- * @param model - resolved model facts.
- * @returns the seam's model info.
+ * The modalities one model's answers may carry.
+ *
+ * Every route this plugin serves answers in text: the wires are carried by
+ * `@snnh/llm-api`, whose unified event stream models text, thinking, and tool
+ * calls, and a provider that also returns pictures reaches the session through
+ * the harness's own image-capable adapter rather than through a claim this
+ * plugin cannot keep. Declaring it explicitly (rather than leaving it unknown)
+ * is what makes an image block from one of these routes a failure a caller can
+ * see.
+ * @returns the one output modality every route here declares.
  */
-export function outputModalitiesOf(model: ResolvedOwcModel): readonly ModelModality[] {
-  return model.imageOutput ? ['text', 'image'] : ['text']
+export function outputModalitiesOf(): readonly ModelModality[] {
+  return ['text']
 }
 
 /**
@@ -131,7 +128,7 @@ export function catalogInfo(profile: ResolvedOwcProviderProfile, model: Resolved
     id: model.id,
     name: model.name,
     inputModalities: [...model.modalities],
-    outputModalities: [...outputModalitiesOf(model)],
+    outputModalities: [...outputModalitiesOf()],
   }
 }
 
@@ -159,7 +156,7 @@ export function resolvedModelInfo(profile: ResolvedOwcProviderProfile, model: st
     id: facts.id,
     name: facts.name,
     inputModalities: [...facts.modalities],
-    outputModalities: [...outputModalitiesOf(facts)],
+    outputModalities: [...outputModalitiesOf()],
     context: { contextWindow: facts.contextWindow },
     // Only a profile-declared default becomes a request cap: a model's own
     // capacity is what it *can* answer, not what every request should ask for,

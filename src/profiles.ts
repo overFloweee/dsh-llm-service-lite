@@ -55,6 +55,10 @@ const ENDPOINT_DEFAULTS: Readonly<Record<InterfaceType, string>> = {
   'openai-chat-completions': 'https://api.openai.com/v1',
   'anthropic-messages': 'https://api.anthropic.com/v1',
   'openai-responses': 'https://api.openai.com/v1',
+  // Gemini's native wire, without the `/openai` compatibility segment: the
+  // model-scoped `models/{model}:generateContent` path hangs off the version
+  // segment, which is the endpoint the library appends it to.
+  'google-generative-ai': 'https://generativelanguage.googleapis.com/v1beta',
 }
 
 /**
@@ -110,8 +114,6 @@ export interface ResolvedOwcModel {
   readonly imageMaxBytes: number | undefined
   /** Visual-token accounting this model's endpoint charges; absent keeps the meter's heuristic. */
   readonly imageTokens: ResolvedImageTokens | undefined
-  /** Whether the model may answer with images of its own. */
-  readonly imageOutput: boolean
   /** Request parameters the model writes when the caller states none. */
   readonly defaults: ResolvedOwcModelDefaults
 }
@@ -447,15 +449,6 @@ function resolveModel(
       + ' without declaring image input',
     )
   }
-  // Image output is carried as an assistant image block, which the two
-  // OpenAI-compatible protocols have a part for and the Messages protocol does
-  // not: declaring it there would name a capability no request could act on.
-  if (capabilities.imageOutput === true && interfaceType === 'anthropic-messages') {
-    throw new Error(
-      `llm-service-lite: provider "${provider}" model "${model.id}" declares image output`
-      + ' on interfaceType "anthropic-messages"; that protocol has no assistant image part',
-    )
-  }
   // Mid-conversation prompt and tool changes are carried as `system`-role
   // history, which only the Messages protocol has a part for. The other two
   // wires declare the complete prompt and tool list on every request, so a
@@ -540,7 +533,6 @@ function resolveModel(
     imageTokens: model.imageTokens === undefined
       ? undefined
       : resolveImageTokens(provider, model.id, model.imageTokens),
-    imageOutput: capabilities.imageOutput ?? false,
   }
 }
 
@@ -769,7 +761,13 @@ function materializeCatalog(
     try {
       content = JSON.parse(readFileSync(catalog, 'utf8')) as unknown
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error)
+      // A syntax error's own message quotes the text it choked on, and this
+      // path reads a file the configuration named — so the file's content is
+      // described, never repeated, into a diagnostic that may be logged or
+      // shown in the configuration surface.
+      const detail = error instanceof SyntaxError
+        ? 'the file is not valid JSON'
+        : error instanceof Error ? error.message : String(error)
       throw new Error(`llm-service-lite: provider "${provider}" catalog "${catalog}" cannot be read: ${detail}`)
     }
   } else {
@@ -911,7 +909,6 @@ export function modelOf(profile: ResolvedOwcProviderProfile, model: string): Res
     imagePixelBudget: undefined,
     imageMaxBytes: undefined,
     imageTokens: undefined,
-    imageOutput: false,
     encryptedReplay: false,
     systemPromptUpdate: undefined,
     toolUpdate: undefined,

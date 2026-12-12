@@ -22,34 +22,63 @@ import type { Volatile } from '@deepseek-ai/cordis'
 import type { RetryPolicyConfig } from '@deepseek-ai/dsh-llm'
 import { RetryPolicySchema } from '@deepseek-ai/dsh-llm'
 import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
+import type { InterfaceType as LibraryInterfaceType } from '@snnh/llm-api'
 
 /**
  * Wire protocols a provider profile may name, spelled the way OWC spells
  * them. `openai-chat-completions` is the broadest by far: DeepSeek, Qwen,
  * GLM, Kimi, and every self-hosted vLLM or SGLang server speak it, which is
  * why it is the default a configuration surface should offer first.
+ *
+ * `google-generative-ai` is Gemini's own `generateContent` wire, spelled the
+ * way the harness names it on its Models page so one vocabulary covers both
+ * surfaces. It is not the vendor's OpenAI-compatible mount: that endpoint is
+ * an `openai-chat-completions` route, and this protocol is the native one that
+ * carries thought signatures, thinking levels, and video parts.
  */
-export const INTERFACE_TYPES = ['openai-chat-completions', 'anthropic-messages', 'openai-responses'] as const
+export const INTERFACE_TYPES = [
+  'openai-chat-completions',
+  'anthropic-messages',
+  'openai-responses',
+  'google-generative-ai',
+] as const
 
 /** One wire protocol name from {@link INTERFACE_TYPES}. */
 export type InterfaceType = (typeof INTERFACE_TYPES)[number]
 
 /**
- * The protocols this adapter's transports implement. Every declared protocol
- * has one, so this list and {@link INTERFACE_TYPES} name the same set: a
- * vocabulary entry without a transport would be a protocol a deployment could
- * declare and no request could carry.
+ * The name `@snnh/llm-api` uses for each protocol this adapter serves.
+ *
+ * The two vocabularies differ in exactly one place: the library calls Gemini's
+ * wire `gemini-generate-content`, while this adapter spells it the way the
+ * harness does. The mapping lives beside the vocabulary so a request path and a
+ * discovery draft translate a protocol the same way.
  */
-export const SERVED_INTERFACE_TYPES: readonly InterfaceType[] = INTERFACE_TYPES
+export const LIBRARY_INTERFACE_TYPES: Readonly<Record<InterfaceType, LibraryInterfaceType>> = {
+  'openai-chat-completions': 'openai-chat-completions',
+  'anthropic-messages': 'anthropic-messages',
+  'openai-responses': 'openai-responses',
+  'google-generative-ai': 'gemini-generate-content',
+}
 
 /** One protocol this adapter serves. */
 export type ServedInterfaceType = InterfaceType
 
 /**
  * Reasoning-effort levels a model may offer, ordered least to most expensive.
- * The level id is also its wire spelling for `openai-chat-completions`: OWC
- * sends exactly the level the user picked, so a gateway with its own
- * vocabulary declares that vocabulary as its levels.
+ *
+ * The list is closed. A level id is also its wire spelling for
+ * `openai-chat-completions`, and the harness's selector offers exactly what a
+ * model declares, so a profile names the subset its endpoint accepts — in the
+ * order that endpoint escalates — from these seven and no more: a spelling
+ * outside the list is refused where the profile is written, not resolved to
+ * nothing at request time. A gateway whose vocabulary differs states that wire
+ * field through `extraBody`; a level worth publishing for every route is added
+ * here, where the type system then asks the browser mirror and the copy for it.
+ *
+ * A Gemini model declares the five levels its `thinkingLevel` accepts —
+ * `minimal` through `xhigh` — and nothing wider: the endpoint refuses a level
+ * outside that ladder.
  */
 export const EFFORT_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra'] as const
 
@@ -73,6 +102,11 @@ export type ThinkingMode = (typeof THINKING_MODES)[number]
  * unset style — sends only the effort level. The explicit spelling of "no
  * switch" exists so an OWC-format document carries over without editing: it
  * declares the same behaviour the omitted style already gives.
+ *
+ * A Gemini model declares `adaptive`, which is what carries an effort as the
+ * wire's `thinkingLevel` and asks for thought summaries; `fixed` sends the
+ * request without an effort and keeps thoughts on, and `effort_only` sends the
+ * level with no switch at all, which is what a model that always thinks wants.
  */
 export const THINKING_STYLES = ['thinking', 'fixed', 'enable_thinking', 'effort_only'] as const
 
@@ -242,16 +276,6 @@ export interface OwcModelCapabilities {
    * chat — the same declaration OWC's catalog makes.
    */
   tools?: boolean
-  /**
-   * Whether the model answers with images of its own. A declared model's
-   * answers are published as image blocks — this adapter reads the inline
-   * picture the endpoint returns, stores it through the attachment provider,
-   * and republishes a durable reference — and an image from a model that never
-   * declared one fails by name rather than being carried unclaimed. Declaring
-   * it is refused on `anthropic-messages`, whose assistant turn has no image
-   * part.
-   */
-  imageOutput?: boolean
   /**
    * Whether the endpoint replays signed reasoning items: the Responses
    * transport then requests `reasoning.encrypted_content` and hands each
@@ -436,8 +460,6 @@ const capabilities: z<OwcModelCapabilities> = z.object({
   replayReasoning: z.boolean(),
   /** Whether tool declarations may be sent to this model. */
   tools: z.boolean(),
-  /** Whether the model answers with images of its own; refused on the protocol with no assistant image part. */
-  imageOutput: z.boolean(),
   /** Whether the endpoint replays signed reasoning as its own encrypted item; the Responses wire requests and returns it verbatim. */
   responsesEncryptedReplay: z.boolean(),
   /** Whether the endpoint reads a mid-conversation system message as the effective prompt. */

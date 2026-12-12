@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
 import * as LlmOwcProfiles from '../src/index.ts'
-import { DISCOVERY_MAX_RESPONSE_BYTES, discoverEndpointModels } from '../src/discovery.ts'
+import { discoverEndpointModels, sameEndpoint } from '../src/discovery.ts'
 
 /** One request an interrogation endpoint received. */
 interface RecordedRequest {
@@ -41,12 +41,18 @@ async function startEndpoint(handler: (response: ServerResponse, request: Record
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve) })
   const address = server.address()
   if (address === null || typeof address === 'string') throw new Error('the endpoint did not bind a port')
+  let closed: Promise<void> | undefined
   return {
     url: `http://127.0.0.1:${String(address.port)}`,
     requests,
-    close: () => new Promise<void>((resolve, reject) => {
+    // Closing twice is what a test that shuts its endpoint down itself needs,
+    // and the second call has nothing left to wait for.
+    close: () => closed ??= new Promise<void>((resolve, reject) => {
       server.closeAllConnections()
-      server.close((error) => { if (error === undefined) resolve(); else reject(error) })
+      server.close((error) => {
+        if (error === undefined || (error as { code?: string }).code === 'ERR_SERVER_NOT_RUNNING') resolve()
+        else reject(error)
+      })
     }),
   }
 }
@@ -89,8 +95,19 @@ function namespaceOf(ctx: Context): string {
   return namespace
 }
 
-describe('listing shapes', () => {
-  it('reads the standard data-array listing in endpoint order', async () => {
+describe('endpoint identity', () => {
+  it('reads one endpoint through the spellings a profile and a draft use', () => {
+    expect(sameEndpoint('https://api.test/v1', 'https://api.test/v1')).toBe(true)
+    expect(sameEndpoint('https://api.test/v1/', 'https://api.test/v1')).toBe(true)
+    expect(sameEndpoint(' https://api.test/v1 ', 'https://api.test/v1')).toBe(true)
+    expect(sameEndpoint('https://api.test/v1', 'https://api.test/v1/other')).toBe(false)
+    expect(sameEndpoint('https://api.test/v1', 'https://api.test:8443/v1')).toBe(false)
+    expect(sameEndpoint('https://api.test/v1', 'https://other.test/v1')).toBe(false)
+  })
+})
+
+describe('draft interrogation', () => {
+  it('reads a standard listing and asks the endpoint LLM vocabulary', async () => {
     const upstream = await serving(response => json(response, {
       data: [
         { id: 'alpha', name: 'Alpha', context_length: 8192, max_tokens: 1024 },
@@ -98,59 +115,27 @@ describe('listing shapes', () => {
       ],
     }))
     await expect(discoverEndpointModels(upstream.url)).resolves.toEqual([
+      // Capacities come from the spellings the library reads — `context_length`
+      // among them since 0.2.0 — and a listing that states one it does not read
+      // still yields the model itself.
       { id: 'alpha', name: 'Alpha', contextWindow: 8192, maxTokens: 1024 },
       { id: 'beta', name: 'Beta', contextWindow: 4096, maxTokens: 512 },
     ])
     expect(upstream.requests[0]).toMatchObject({ method: 'GET', path: '/models' })
   })
 
-  it('reads the models-map listing, falling back to the key and dropping unusable entries', async () => {
-    const upstream = await serving(response => json(response, {
-      models: {
-        alpha: { id: 'alpha' },
-        beta: { model: 'beta', name: 'Beta' },
-        gamma: {},
-        broken: 'not-an-object',
-        duplicate: { id: 'alpha' },
-      },
+  it('reads a models-map listing and answers an empty one with no models', async () => {
+    const mapped = await serving(response => json(response, {
+      models: { alpha: { id: 'alpha' }, beta: { model: 'beta', name: 'Beta' } },
     }))
-    await expect(discoverEndpointModels(upstream.url)).resolves.toEqual([
+    await expect(discoverEndpointModels(mapped.url)).resolves.toEqual([
       { id: 'alpha' },
       { id: 'beta', name: 'Beta' },
-      { id: 'gamma' },
     ])
+    const empty = await serving(response => json(response, { data: [] }))
+    await expect(discoverEndpointModels(empty.url)).resolves.toEqual([])
   })
 
-  it('accepts every published capacity spelling and ignores unusable numbers', async () => {
-    const upstream = await serving(response => json(response, {
-      data: [
-        { id: 'a', context_length: 1, max_tokens: 2 },
-        { id: 'b', context_window: 3, max_output_tokens: 4 },
-        { id: 'c', contextWindow: 5, maxTokens: 6 },
-        { id: 'd', max_input_tokens: 7, maxOutputTokens: 8 },
-        { id: 'e', context_length: 0, max_tokens: -1 },
-        { id: 'f', context_length: 1.5, max_tokens: '9' },
-        { id: 'g', max_input_tokens: Number.MAX_SAFE_INTEGER + 1, max_tokens: 10 },
-      ],
-    }))
-    await expect(discoverEndpointModels(upstream.url)).resolves.toEqual([
-      { id: 'a', contextWindow: 1, maxTokens: 2 },
-      { id: 'b', contextWindow: 3, maxTokens: 4 },
-      { id: 'c', contextWindow: 5, maxTokens: 6 },
-      { id: 'd', contextWindow: 7, maxTokens: 8 },
-      { id: 'e' },
-      { id: 'f' },
-      { id: 'g', maxTokens: 10 },
-    ])
-  })
-
-  it('answers an empty listing with no models', async () => {
-    const upstream = await serving(response => json(response, { data: [] }))
-    await expect(discoverEndpointModels(upstream.url)).resolves.toEqual([])
-  })
-})
-
-describe('protocol-specific requests', () => {
   it('sends bearer auth for the OpenAI-compatible protocols', async () => {
     const upstream = await serving(response => json(response, { data: [] }))
     await discoverEndpointModels(upstream.url, 'sk-test')
@@ -160,75 +145,75 @@ describe('protocol-specific requests', () => {
     expect(upstream.requests[1]?.headers.authorization).toBe('Bearer sk-responses')
   })
 
-  it('interrogates the Anthropic native listing with its own endpoint and headers', async () => {
+  it('interrogates an Anthropic route with its own credential spelling', async () => {
     const upstream = await serving(response => json(response, {
       data: [{ id: 'claude-x', display_name: 'Claude X' }],
     }))
-    await expect(discoverEndpointModels(upstream.url, 'sk-ant', undefined, { api: 'anthropic-messages' }))
+    await expect(discoverEndpointModels(`${upstream.url}/v1`, 'sk-ant', undefined, { api: 'anthropic-messages' }))
       .resolves.toEqual([{ id: 'claude-x', name: 'Claude X' }])
-    // A base that already names /v1 folds into the same listing URL.
-    await discoverEndpointModels(`${upstream.url}/v1`, 'sk-ant', undefined, { api: 'anthropic-messages' })
-    expect(upstream.requests.map(request => request.path)).toEqual([
-      '/v1/models?limit=1000',
-      '/v1/models?limit=1000',
-    ])
+    expect(upstream.requests[0]?.path).toBe('/v1/models')
     expect(upstream.requests[0]?.headers['x-api-key']).toBe('sk-ant')
     expect(upstream.requests[0]?.headers['anthropic-version']).toBe('2023-06-01')
-    expect(upstream.requests[0]?.headers.authorization).toBeUndefined()
   })
 
-  it("carries the route's own headers and keeps harness attribution", async () => {
+  it("carries the draft's own headers and keeps harness attribution", async () => {
     const upstream = await serving(response => json(response, { data: [] }))
     await discoverEndpointModels(upstream.url, undefined, undefined, { headers: { 'x-tenant': 'acme' } })
     expect(upstream.requests[0]?.headers['x-tenant']).toBe('acme')
     expect(upstream.requests[0]?.headers['user-agent']).toMatch(/deepseek-harness\//u)
   })
 
-  it('refuses a protocol whose listing this build cannot read', async () => {
+  it('interrogates a Gemini route with its own credential spelling and listing shape', async () => {
+    const upstream = await serving(response => json(response, {
+      models: [{
+        name: 'models/gemini-4',
+        displayName: 'Gemini 3 Pro',
+        inputTokenLimit: 1048576,
+        outputTokenLimit: 65536,
+      }],
+    }))
+    await expect(discoverEndpointModels(upstream.url, 'goog-key', undefined, { api: 'google-generative-ai' }))
+      .resolves.toEqual([{
+        id: 'gemini-4',
+        // The listing names the model `models/gemini-4` and labels it; the id
+        // is stripped, the label is what a surface shows.
+        name: 'Gemini 3 Pro',
+        contextWindow: 1048576,
+        maxTokens: 65536,
+      }])
+    expect(upstream.requests[0]?.path).toBe('/models')
+    expect(upstream.requests[0]?.headers['x-goog-api-key']).toBe('goog-key')
+  })
+
+  it('refuses a protocol whose listing this plugin does not carry', async () => {
+    // The library's own name for Gemini is not this adapter's spelling: a draft
+    // naming it is refused with the names a profile may use.
     await expect(discoverEndpointModels('http://127.0.0.1:1', undefined, undefined, { api: 'gemini-generate-content' }))
       .rejects.toMatchObject({ code: 'INVALID_CONFIG' })
     await expect(discoverEndpointModels('http://127.0.0.1:1', undefined, undefined, { api: 'gemini-generate-content' }))
-      .rejects.toThrow(/openai-chat-completions/u)
+      .rejects.toThrow(/google-generative-ai/u)
   })
-})
 
-describe('failure reporting', () => {
-  it('reports a non-2xx answer with its status and body', async () => {
+  it('reports a rejected interrogation in the harness vocabulary', async () => {
     const upstream = await serving((response) => {
-      response.writeHead(500, { 'content-type': 'text/plain' })
-      response.end('boom')
+      response.writeHead(401, { 'content-type': 'application/json' })
+      response.end(JSON.stringify({ error: { message: 'bad key' } }))
     })
     await expect(discoverEndpointModels(upstream.url)).rejects.toMatchObject({
-      code: 'INVALID_REQUEST',
-      failure: { status: 500 },
+      code: 'AUTH',
+      failure: { status: 401 },
     })
-    await expect(discoverEndpointModels(upstream.url)).rejects.toThrow(/model listing failed \(500\): boom/u)
   })
 
-  it('reports a non-JSON answer as a discovery failure', async () => {
+  it('reports a listing that is not a readable answer as a discovery failure', async () => {
+    // A 200 with a body no listing parser accepts is not the operator's request
+    // being wrong, and not the transport failing either: it is the endpoint
+    // being unreadable, which is the code a settings surface reports as such.
     const upstream = await serving((response) => {
       response.writeHead(200, { 'content-type': 'text/html' })
       response.end('<html>not a listing</html>')
     })
     await expect(discoverEndpointModels(upstream.url)).rejects.toMatchObject({ code: 'DISCOVERY_FAILED' })
-    await expect(discoverEndpointModels(upstream.url)).rejects.toThrow(/did not answer with JSON/u)
-  })
-
-  it('refuses a body over the byte ceiling, declared or streamed', async () => {
-    const declared = await serving((response) => {
-      response.writeHead(200, {
-        'content-type': 'application/json',
-        'content-length': String(DISCOVERY_MAX_RESPONSE_BYTES + 1),
-      })
-      response.end()
-    })
-    await expect(discoverEndpointModels(declared.url)).rejects.toMatchObject({ code: 'DISCOVERY_FAILED' })
-    const streamed = await serving((response) => {
-      response.writeHead(200, { 'content-type': 'application/json' })
-      response.write(Buffer.alloc(DISCOVERY_MAX_RESPONSE_BYTES + 1, 0x20))
-      response.end()
-    })
-    await expect(discoverEndpointModels(streamed.url)).rejects.toMatchObject({ code: 'DISCOVERY_FAILED' })
   })
 
   it('reports caller cancellation as aborted', async () => {
@@ -239,24 +224,50 @@ describe('failure reporting', () => {
       .rejects.toMatchObject({ code: 'ABORTED' })
   })
 
-  it('reports a cancellation that lands while the listing body is being read', async () => {
-    // Headers arrive, then the body stays open: the abort surfaces inside the
-    // bounded body read rather than in `fetch`, and must still be ABORTED.
-    const upstream = await serving((response) => {
-      response.writeHead(200, { 'content-type': 'application/json' })
-      response.write('{"data":[')
-    })
-    const controller = new AbortController()
-    const pending = discoverEndpointModels(upstream.url, undefined, controller.signal)
-    await vi.waitFor(() => { expect(upstream.requests).toHaveLength(1) })
-    await new Promise((resolve) => { setTimeout(resolve, 50) })
-    controller.abort()
-    await expect(pending).rejects.toMatchObject({ code: 'ABORTED' })
+  it('leaves no unobserved request behind a cancelled discovery', async () => {
+    const upstream = await serving(() => { /* never answers within this test */ })
+    const rejected: unknown[] = []
+    const listener = (reason: unknown): void => { rejected.push(reason) }
+    process.on('unhandledRejection', listener)
+    try {
+      const controller = new AbortController()
+      controller.abort()
+      await expect(discoverEndpointModels(upstream.url, undefined, controller.signal))
+        .rejects.toMatchObject({ code: 'ABORTED' })
+      // The library's request outlives the caller's cancellation, so it is
+      // still in flight here; closing the endpoint makes it fail, and that
+      // failure has to be observed rather than surface in the host's process.
+      await upstream.close()
+      await new Promise<void>((resolve) => { setTimeout(resolve, 50) })
+      expect(rejected).toEqual([])
+    } finally {
+      process.off('unhandledRejection', listener)
+    }
   })
 })
 
 describe('the plugin discovery handler', () => {
   it("interrogates the drafted endpoint, carrying the stored route's headers", async () => {
+    const stored = await serving(response => json(response, { data: [{ id: 'stored' }] }))
+    const ctx = await pluginWith({
+      gateway: {
+        interfaceType: 'openai-chat-completions',
+        baseURL: `${stored.url}/v1`,
+        headers: { 'x-tenant': 'acme' },
+        models: [],
+      },
+    })
+    // The draft names the route's own endpoint, so what the route configured
+    // travels with the interrogation.
+    await expect(ctx.llm.discoverModels(namespaceOf(ctx), { provider: 'gateway', baseURL: `${stored.url}/v1` }))
+      .resolves.toEqual([{ id: 'stored' }])
+    expect(stored.requests[0]?.headers['x-tenant']).toBe('acme')
+  })
+
+  it('withholds what the route stored from an endpoint the route does not declare', async () => {
+    // A surface edits the endpoint field, and the saved route is never asked
+    // for its secrets to be sent to a host it does not name: the draft's own
+    // one-shot key is the only credential that reaches it.
     const stored = await serving(response => json(response, { data: [{ id: 'stored' }] }))
     const draft = await serving(response => json(response, { data: [{ id: 'draft' }] }))
     const ctx = await pluginWith({
@@ -264,13 +275,20 @@ describe('the plugin discovery handler', () => {
         interfaceType: 'openai-chat-completions',
         baseURL: stored.url,
         headers: { 'x-tenant': 'acme' },
+        apiKey: 'stored-key',
         models: [],
       },
     })
-    await expect(ctx.llm.discoverModels(namespaceOf(ctx), { provider: 'gateway', baseURL: draft.url }))
+    const namespace = namespaceOf(ctx)
+    await expect(ctx.llm.discoverModels(namespace, { provider: 'gateway', baseURL: draft.url }))
       .resolves.toEqual([{ id: 'draft' }])
     expect(stored.requests).toHaveLength(0)
-    expect(draft.requests[0]?.headers['x-tenant']).toBe('acme')
+    expect(draft.requests[0]?.headers['x-tenant']).toBeUndefined()
+    expect(draft.requests[0]?.headers.authorization).toBeUndefined()
+    // A key the person typed belongs to the draft, and reaches the draft.
+    await ctx.llm.discoverModels(namespace, { provider: 'gateway', baseURL: draft.url, apiKey: 'typed-key' })
+    expect(draft.requests[1]?.headers.authorization).toBe('Bearer typed-key')
+    expect(draft.requests[1]?.headers['x-tenant']).toBeUndefined()
   })
 
   it('honours a drafted protocol over the stored one', async () => {
@@ -279,7 +297,9 @@ describe('the plugin discovery handler', () => {
       gateway: { interfaceType: 'openai-chat-completions', baseURL: upstream.url, models: [] },
     })
     await ctx.llm.discoverModels(namespaceOf(ctx), { provider: 'gateway', api: 'anthropic-messages' })
-    expect(upstream.requests[0]?.path).toBe('/v1/models?limit=1000')
+    // The listing is joined onto the drafted endpoint exactly as a request
+    // would be, so a base that names its version segment lists under it.
+    expect(upstream.requests[0]?.path).toBe('/models')
     expect(upstream.requests[0]?.headers['anthropic-version']).toBe('2023-06-01')
   })
 
@@ -306,7 +326,7 @@ describe('the plugin discovery handler', () => {
     })
     await expect(ctx.llm.discoverModels(namespaceOf(ctx), { provider: 'gateway' }))
       .resolves.toEqual([{ id: 'claude-x', name: 'Claude X' }])
-    expect(upstream.requests[0]?.path).toBe('/v1/models?limit=1000')
+    expect(upstream.requests[0]?.path).toBe('/v1/models')
     expect(upstream.requests[0]?.headers['x-api-key']).toBe('sk-ant')
   })
 

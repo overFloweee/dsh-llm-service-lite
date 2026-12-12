@@ -11,7 +11,6 @@
 /** Dictionary key set this page owns. */
 export type ServiceLiteKey =
   // `summary` is filled with the already-inflected summary* fragments, not raw counts.
-  // `summary` is filled with the already-inflected summary* fragments, not raw counts.
   | 'title' | 'description' | 'summary'
   | 'summaryEmpty' | 'summaryNoModels' | 'summaryProviderOne' | 'summaryProviderMany'
   | 'summaryModelOne' | 'summaryModelMany'
@@ -28,36 +27,36 @@ export type ServiceLiteKey =
   | 'thinkingAdaptive' | 'thinkingEnabled' | 'thinkingDisabled'
   | 'thinkingStyleThinking' | 'thinkingStyleFixed' | 'thinkingStyleEnableThinking'
   | 'thinkingStyleEffortOnly'
-  | 'create' | 'cancel' | 'edit' | 'close' | 'remove' | 'removeConfirm' | 'removeConfirmDetail' | 'removeProviderNamed'
-  | 'route' | 'routeHint' | 'routeLocked' | 'routeRequired' | 'routeReserved' | 'routeTaken' | 'routePattern'
+  | 'create' | 'cancel' | 'edit' | 'close' | 'remove' | 'removeConfirm' | 'removeConfirmDetail'
+  | 'route' | 'routeHint' | 'routeRequired' | 'routeReserved' | 'routeTaken' | 'routePattern'
   | 'renameTitle' | 'rename' | 'renameHint'
   | 'displayName' | 'enabled' | 'enabledHint' | 'stateEnabled' | 'stateDisabled'
   | 'protocol' | 'protocolUnset' | 'baseURL' | 'baseURLHint' | 'baseURLPlaceholder'
   | 'sectionConnection' | 'connectionSectionHint' | 'sectionCredential' | 'sectionBehavior' | 'credentialSectionHint'
   | 'apiKeyRef' | 'apiKeyRefHint' | 'secret' | 'secretPlaceholder' | 'storeKey' | 'storingKey'
-  | 'keyStored' | 'keyStoreFailed' | 'keyHelp' | 'keyOptionalHint' | 'keyMissing'
-  | 'providerOptions' | 'concurrency' | 'concurrencyHint' | 'idleTimeout' | 'idleTimeoutHint'
+  | 'keyStored' | 'keyStoreFailed' | 'keyHelp' | 'keyOptionalHint'
+  | 'concurrency' | 'concurrencyHint' | 'idleTimeout' | 'idleTimeoutHint'
   | 'defaultContext' | 'defaultMaxTokens' | 'defaultCapacityHint'
   | 'labelIncludeUsage' | 'labelPromptCaching' | 'includeUsageHint' | 'promptCachingHint'
   | 'modelsTitle' | 'modelsHint' | 'modelsEmptyTitle' | 'modelsFilteredEmpty' | 'searchModels' | 'searchModelsPlaceholder'
   | 'modelDefaults' | 'modelDefaultsHint' | 'modelDefaultsNone' | 'modelDefaultsApplied' | 'modelDefaultsAppliedSome' | 'modelDefaultsPending'
-  | 'modelsEmpty' | 'addModel' | 'removeModel' | 'removeModelNamed' | 'modelCount'
+  | 'modelsEmpty' | 'addModel' | 'removeModel' | 'modelCount'
   | 'modelId' | 'modelName' | 'modelIdPlaceholder' | 'modelUntitled' | 'contextWindow' | 'maxTokens' | 'modelBudgetHint'
   | 'capabilities' | 'modalities' | 'modalityText' | 'modalityImage' | 'modalityVideo'
   | 'effort' | 'effortHint' | 'effortMinimal' | 'effortLow' | 'effortMedium' | 'effortHigh' | 'effortXhigh' | 'effortMax' | 'effortUltra'
   | 'effortEmptyHint' | 'effortRecommendation' | 'effortUnsetShort' | 'thinking' | 'thinkingHint' | 'thinkingStyle' | 'thinkingStyleDefault'
-  | 'reasoningCount' | 'toolsOff' | 'modelImageShort' | 'capabilitiesMissingShort' | 'editModel' | 'useRecommended'
+  | 'reasoningCount' | 'toolsOff' | 'editModel' | 'useRecommended'
   | 'recommendedCapabilities' | 'noRecommendation'
-  | 'reasoningContent' | 'tools' | 'imageOutput' | 'imageOutputHint' | 'responsesEncryptedReplay'
-  | 'advancedTitle' | 'advancedHint' | 'protocolAnthropic' | 'protocolChat' | 'protocolResponses'
+  | 'reasoningContent' | 'tools' | 'responsesEncryptedReplay'
+  | 'advancedTitle' | 'advancedHint' | 'protocolAnthropic' | 'protocolChat' | 'protocolResponses' | 'protocolGemini'
   | 'protocolRequired' | 'baseURLInvalid' | 'credentialConflict' | 'promptCachingProtocol' | 'includeUsageProtocol'
-  | 'maxConcurrentInvalid' | 'idleTimeoutInvalid' | 'defaultContextInvalid' | 'defaultMaxTokensInvalid'
+  | 'maxConcurrentInvalid' | 'defaultMaxTokensInvalid'
   | 'modelIdRequired' | 'modelDuplicate' | 'modelContextInvalid' | 'modelMaxTokensInvalid'
   | 'modalityUnknown' | 'effortUnknown' | 'thinkingUnknown' | 'thinkingStyleUnknown'
-  | 'imageOutputProtocol' | 'imageAccountingWithoutImage' | 'imageBudgetInvalid'
+  | 'imageAccountingWithoutImage' | 'imageBudgetInvalid'
   | 'temperatureInvalid' | 'topPInvalid' | 'topKInvalid' | 'topKProtocol'
   | 'discoveryTitle' | 'discoveryHint' | 'discoveryFetch' | 'discoveryFetching' | 'discoveryEmpty'
-  | 'discoveryRefused' | 'discoveryFound' | 'discoveryAdd' | 'discoveryAddAll' | 'discoveryAddNamed' | 'discoveryAllAdded'
+  | 'discoveryRefused' | 'discoveryFound' | 'discoveryAdd' | 'discoveryAddAll' | 'discoveryAllAdded'
   | 'problemsTitle' | 'problemsHint' | 'appliesHint'
   | 'save' | 'saving' | 'unavailable' | 'readOnly' | 'saveFailed' | 'conflict'
   | 'apply' | 'applying' | 'custom'
@@ -137,10 +136,8 @@ export const en: Record<ServiceLiteKey, string> = {
   remove: 'Remove',
   removeConfirm: 'Remove provider "{route}"?',
   removeConfirmDetail: 'Its models and settings are dropped from this document when the change is saved.',
-  removeProviderNamed: 'Remove provider {route}',
   route: 'Route name',
   routeHint: 'The name a request selects with `provider`; it is also the settings key.',
-  routeLocked: 'The route name of an existing provider cannot be changed here; add a new provider and remove the old one instead.',
   routeRequired: 'A route name is required.',
   routeReserved: 'This route name belongs to {owner}; choose a different one.',
   routeTaken: 'The route "{route}" already exists in this document.',
@@ -173,8 +170,6 @@ export const en: Record<ServiceLiteKey, string> = {
   keyStoreFailed: 'The key could not be stored: {message}',
   keyHelp: 'Stored through the harness credentials service; the key value never enters the settings document or a model context.',
   keyOptionalHint: 'Optional. Leave blank to add the key after the profile is created.',
-  keyMissing: 'No credential reference names a key yet.',
-  providerOptions: 'Request behavior',
   concurrency: 'Concurrent requests',
   concurrencyHint: 'Calls above this ceiling queue instead of hitting the endpoint at once.',
   idleTimeout: 'Stream idle timeout (ms)',
@@ -201,7 +196,6 @@ export const en: Record<ServiceLiteKey, string> = {
   modelsEmpty: 'No model declared yet. Requests may still name an id, which is served from the route defaults.',
   addModel: 'Add model',
   removeModel: 'Remove model',
-  removeModelNamed: 'Remove model {model}',
   modelCount: 'Models: {count}',
   modelId: 'Model id',
   modelIdPlaceholder: 'e.g. gpt-5',
@@ -229,8 +223,6 @@ export const en: Record<ServiceLiteKey, string> = {
   effortRecommendation: 'Documented levels: {levels}',
   reasoningCount: 'Reasoning: {count}',
   toolsOff: 'No tools',
-  modelImageShort: 'Image output',
-  capabilitiesMissingShort: 'Defaults available',
   editModel: 'Edit model',
   useRecommended: 'Use recommended',
   recommendedCapabilities: 'Documented defaults',
@@ -241,22 +233,19 @@ export const en: Record<ServiceLiteKey, string> = {
   thinkingStyleDefault: 'Effort only (no switch)',
   reasoningContent: 'Returns reasoning in reasoning_content',
   tools: 'Accepts tool declarations',
-  imageOutput: 'Answers with images',
-  imageOutputHint: 'The adapter stores generated images through the attachment provider and republishes them as image blocks.',
   responsesEncryptedReplay: 'Replays signed reasoning items (Responses)',
   advancedTitle: 'Advanced request body',
   advancedHint: 'The object is merged into every request body as-is. Model, messages, and streaming fields stay owned by the adapter.',
   protocolAnthropic: 'Anthropic Messages',
   protocolChat: 'OpenAI chat completions',
   protocolResponses: 'OpenAI Responses',
+  protocolGemini: 'Google Gemini (generateContent)',
   protocolRequired: 'A wire protocol is required.',
   baseURLInvalid: 'The endpoint must be an http(s) URL.',
   credentialConflict: 'Name either a credential reference or an inline key, not both.',
   promptCachingProtocol: 'Prompt caching is only carried by the Anthropic Messages protocol.',
   includeUsageProtocol: 'Streamed usage is only requested by the OpenAI chat-completions protocol.',
   maxConcurrentInvalid: 'Enter a positive whole number.',
-  idleTimeoutInvalid: 'Enter a positive number of milliseconds.',
-  defaultContextInvalid: 'Enter a positive whole number of tokens.',
   defaultMaxTokensInvalid: 'Enter a positive whole number of tokens.',
   modelIdRequired: 'A model id is required.',
   modelDuplicate: 'The model "{model}" is declared twice.',
@@ -266,7 +255,6 @@ export const en: Record<ServiceLiteKey, string> = {
   effortUnknown: 'Unknown effort level "{value}".',
   thinkingUnknown: 'Unknown thinking mode "{value}".',
   thinkingStyleUnknown: 'Not a thinking-switch spelling this adapter carries.',
-  imageOutputProtocol: 'The Anthropic Messages protocol has no assistant image part.',
   imageAccountingWithoutImage: 'Image accounting needs the image input modality.',
   imageBudgetInvalid: 'Enter a positive whole number.',
   temperatureInvalid: 'Enter a temperature between 0 and 2.',
@@ -282,7 +270,6 @@ export const en: Record<ServiceLiteKey, string> = {
   discoveryFound: 'Advertised models: {count}',
   discoveryAdd: 'Add',
   discoveryAddAll: 'Add all',
-  discoveryAddNamed: 'Add {model}',
   discoveryAllAdded: 'Every model the endpoint advertised is already declared.',
   problemsTitle: 'Fix before saving',
   problemsHint: 'The save stays disabled until each finding below is fixed.',
@@ -381,10 +368,8 @@ export const zh: Record<ServiceLiteKey, string> = {
   remove: '删除',
   removeConfirm: '删除服务商「{route}」？',
   removeConfirmDetail: '保存这份文档时，它的模型与设置会一并从配置里移除。',
-  removeProviderNamed: '删除服务商 {route}',
   route: '路由名',
   routeHint: '请求用 `provider` 选择的名字，也是设置里的键。',
-  routeLocked: '已有服务商的路由名不能在这里改；请新增一个服务商并删除旧的。',
   routeRequired: '路由名不能为空。',
   routeReserved: '这个路由名属于 {owner}，请换一个。',
   routeTaken: '文档里已经有路由「{route}」。',
@@ -417,8 +402,6 @@ export const zh: Record<ServiceLiteKey, string> = {
   keyStoreFailed: '密钥保存失败：{message}',
   keyHelp: '密钥经 harness 凭据服务保存，不会进入设置文档，也不会进入模型上下文。',
   keyOptionalHint: '可选；留空可在创建资料后再补充密钥。',
-  keyMissing: '还没有凭据引用指向任何密钥。',
-  providerOptions: '请求行为',
   concurrency: '并发请求数',
   concurrencyHint: '超过这个上限的调用会排队，而不是同时打到端点。',
   idleTimeout: '流空闲超时（毫秒）',
@@ -445,7 +428,6 @@ export const zh: Record<ServiceLiteKey, string> = {
   modelsEmpty: '还没有声明模型。请求仍可直接点名某个 id，由路由默认值服务。',
   addModel: '添加模型',
   removeModel: '删除模型',
-  removeModelNamed: '删除模型 {model}',
   modelCount: '模型：{count}',
   modelId: '模型 id',
   modelIdPlaceholder: '例如 gpt-5',
@@ -473,8 +455,6 @@ export const zh: Record<ServiceLiteKey, string> = {
   effortRecommendation: '文档档位：{levels}',
   reasoningCount: '推理 {count} 档',
   toolsOff: '无工具',
-  modelImageShort: '图片输出',
-  capabilitiesMissingShort: '可补全',
   editModel: '编辑模型',
   useRecommended: '使用推荐',
   recommendedCapabilities: '文档默认值',
@@ -485,22 +465,19 @@ export const zh: Record<ServiceLiteKey, string> = {
   thinkingStyleDefault: '只发档位（无开关）',
   reasoningContent: '在 reasoning_content 返回推理',
   tools: '接受工具声明',
-  imageOutput: '会用图片作答',
-  imageOutputHint: '适配器会经附件提供方落盘生成的图片，并重新发布为图片块。',
   responsesEncryptedReplay: '回传签名推理条目（Responses）',
   advancedTitle: '高级请求体',
   advancedHint: '该对象会原样合并到每个请求体；模型、消息与流式字段仍由适配器管理。',
   protocolAnthropic: 'Anthropic Messages',
   protocolChat: 'OpenAI chat completions',
   protocolResponses: 'OpenAI Responses',
+  protocolGemini: 'Google Gemini（generateContent）',
   protocolRequired: '必须指定线协议。',
   baseURLInvalid: '端点必须是 http(s) URL。',
   credentialConflict: '凭据引用与内联密钥只能二选一。',
   promptCachingProtocol: '只有 Anthropic Messages 协议会携带 prompt caching。',
   includeUsageProtocol: '只有 OpenAI chat-completions 协议会请求流式 usage。',
   maxConcurrentInvalid: '请输入正整数。',
-  idleTimeoutInvalid: '请输入正数的毫秒值。',
-  defaultContextInvalid: '请输入正整数的 token 数。',
   defaultMaxTokensInvalid: '请输入正整数的 token 数。',
   modelIdRequired: '模型 id 不能为空。',
   modelDuplicate: '模型「{model}」重复声明。',
@@ -510,7 +487,6 @@ export const zh: Record<ServiceLiteKey, string> = {
   effortUnknown: '未知推理档位「{value}」。',
   thinkingUnknown: '未知思考模式「{value}」。',
   thinkingStyleUnknown: '不是本适配器支持的思考开关写法。',
-  imageOutputProtocol: 'Anthropic Messages 协议没有助手图片部件。',
   imageAccountingWithoutImage: '图片计费需要声明 image 输入模态。',
   imageBudgetInvalid: '请输入正整数。',
   temperatureInvalid: '请输入 0 到 2 之间的温度。',
@@ -526,7 +502,6 @@ export const zh: Record<ServiceLiteKey, string> = {
   discoveryFound: '公布的模型：{count}',
   discoveryAdd: '添加',
   discoveryAddAll: '全部添加',
-  discoveryAddNamed: '添加 {model}',
   discoveryAllAdded: '端点公布的模型都已经声明过了。',
   problemsTitle: '保存前需要修复',
   problemsHint: '修复下面的每一项之前，保存按钮保持禁用。',

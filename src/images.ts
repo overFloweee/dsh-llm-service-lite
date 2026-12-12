@@ -3,9 +3,9 @@
  *
  * One retained occurrence becomes one deterministic request version, read from
  * the attachment provider and encoded per attachment id, so two occurrences of
- * the same image cost one read. The wire carries it as a base64 data URL: an
- * OpenAI-compatible `image_url` part accepts a URL, and a data URL is the only
- * form that needs no reachable host and no upload step.
+ * the same image cost one read. The request carries the encoded bytes beside
+ * their media type, which is the one form that needs no reachable host and no
+ * upload step.
  *
  * The route's accumulated size is checked against the shared budget vocabulary
  * before anything is encoded. An over-budget request fails with
@@ -84,7 +84,8 @@ export function requestImageTarget(
   const capped = Math.max(projected.width, projected.height) > IMAGE_MAX_DIMENSION
     ? longEdgeDimensions(source.width, source.height, IMAGE_MAX_DIMENSION)
     : projected
-  return { ...capped, maxBytes: model.imageMaxBytes ?? DEFAULT_IMAGE_MAX_BYTES }
+  const target = model.imageMaxBytes ?? DEFAULT_IMAGE_MAX_BYTES
+  return { ...capped, maxImageBytes: target, imageTargetBytes: target }
 }
 
 /** Visit every image block of one request, in conversation order. */
@@ -94,15 +95,6 @@ function visitImageBlocks(messages: readonly RequestMessage[], visit: (block: Im
       if (block.type === 'image') visit(block)
     }
   }
-}
-
-/**
- * The base64 data URL one request version is carried as.
- * @param version - request bytes read from the attachment provider.
- * @returns `data:` URL naming the encoded media type.
- */
-export function imageDataUrl(version: RequestImageAttachment): string {
-  return `data:${version.mediaType};base64,${Buffer.from(version.data).toString('base64')}`
 }
 
 /**
@@ -148,15 +140,24 @@ export async function prepareRequestImages(
     )
   }
   const bytesById = new Map<string, number>()
-  for (const block of references) {
+  // One read per distinct attachment, and the reads overlap: a turn that
+  // carries several images waits for the slowest one, not for their sum. Two
+  // occurrences of one image share the same in-flight read.
+  const reads = new Map<string, Promise<RequestImageAttachment>>()
+  const readOf = (block: ImageBlock): Promise<RequestImageAttachment> => {
     const ref = block.attachment
-    let version = versions.get(ref.attachmentId)
-    if (version === undefined) {
-      version = await attachments.readImageRequest(ref, requestImageTarget(model, ref), signal)
-      versions.set(ref.attachmentId, version)
+    let work = reads.get(ref.attachmentId)
+    if (work === undefined) {
+      work = attachments.readImageRequest(ref, requestImageTarget(model, ref), signal)
+      reads.set(ref.attachmentId, work)
     }
-    bytesById.set(ref.attachmentId, version.bytes)
+    return work
   }
+  await Promise.all(references.map(async (block) => {
+    const version = await readOf(block)
+    versions.set(block.attachment.attachmentId, version)
+    bytesById.set(block.attachment.attachmentId, version.bytes)
+  }))
   // Vendors a request that the route derives and does not fit it: the failure
   // reports how many occurrences the caller must offload. Byte accounting
   // matches what this adapter sends (inline base64, not raw file bytes).

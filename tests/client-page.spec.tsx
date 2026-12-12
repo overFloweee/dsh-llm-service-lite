@@ -6,6 +6,7 @@
  * replaced with a pass-through because the real primitive loads a CSS module,
  * while every other client primitive import in the component graph is type-only.
  */
+import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -56,6 +57,10 @@ function pageProps(state: ServiceLitePageSnapshot, view: 'summary' | 'page'): Se
     discard: () => {},
     storeKey: async () => undefined,
     discover: async () => ({ kind: 'found', models: [] }),
+    // The renderer's standard kit: a page this plugin declares receives these
+    // from the mount, and the summary and page need neither.
+    useDocumentPortal: () => props => createElement('div', null, props.children),
+    useDocumentViewport: () => ({ width: 1024, height: 768 }),
   }
 }
 
@@ -93,6 +98,20 @@ describe('ServiceLitePage', () => {
     expect(html).toContain('Alpha Gateway')
     expect(html).toContain('addProvider')
     expect(html).toContain('providersTitle')
+  })
+
+  it('renders one stylesheet for the whole page, however many cards it shows', () => {
+    // The sheet is ~15 kB of rules; a copy per card would re-parse it for every
+    // provider on the page and again for every field group inside one.
+    const config: ClientConfig = {
+      providers: {
+        alpha: { interfaceType: 'openai-chat-completions', models: [{ id: 'a' }] },
+        beta: { interfaceType: 'openai-chat-completions', models: [{ id: 'b' }] },
+        gamma: { interfaceType: 'openai-chat-completions', models: [{ id: 'c' }] },
+      },
+    }
+    const html = render(pageState({ draft: config }), 'page')
+    expect(html.match(/<style>/gu) ?? []).toHaveLength(1)
   })
 
   it('lists a validation problem with its path and message before a save', () => {
